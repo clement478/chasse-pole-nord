@@ -49,6 +49,16 @@
     if (h > 0) return h + " h " + (m % 60) + " min";
     return m > 0 ? m + " min " + (s % 60) + " s" : s + " s";
   }
+  function heureSeule(t) { return new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+  // Intitulé du séparateur de jour dans l'historique
+  function libelleJour(t, now) {
+    var d = new Date(t), n = new Date(now), hier = new Date(now);
+    hier.setDate(n.getDate() - 1);
+    if (d.toDateString() === n.toDateString()) return "Aujourd'hui";
+    if (d.toDateString() === hier.toDateString()) return "Hier";
+    var l = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    return l.charAt(0).toUpperCase() + l.slice(1);
+  }
   // Heure seule si c'est aujourd'hui, sinon jour/mois + heure (chasse sur plusieurs jours)
   function quand(t, now) {
     if (!t) return "—";
@@ -138,9 +148,12 @@
       r.j.parcours.forEach(function (p) {
         var segs = "";
         for (var k = 0; k < p.total; k++) segs += '<span class="piece' + (k < p.resolues ? " faite" : k === p.resolues && !p.termine ? " courante" : "") + '"></span>';
-        var lignes = p.historique.slice().reverse().map(function (e) {
-          return '<li class="' + esc(e.k) + '"><time>' + quand(e.t, now) + "</time><span>" + esc(e.txt) + (e.d ? " (en " + duree(e.d) + ")" : "") + "</span></li>";
-        }).join("");
+        var jourPrec = null, lignes = "";
+        p.historique.slice().reverse().forEach(function (e) {
+          var jour = new Date(e.t).toDateString();
+          if (jour !== jourPrec) { lignes += '<li class="jour"><span>' + esc(libelleJour(e.t, now)) + "</span></li>"; jourPrec = jour; }
+          lignes += '<li class="' + esc(e.k) + '"><time>' + heureSeule(e.t) + "</time><span>" + esc(e.txt) + (e.d ? " (en " + duree(e.d) + ")" : "") + "</span></li>";
+        });
         var attente = p.blocage.phase === "attente" && !p.termine;
         h += '<section class="fiche" data-id="' + esc(p.id) + '"><header><h3>' + esc(p.nom) + " · dossier " + esc(p.dossier) + "</h3>" +
           '<span class="badge ' + (p.pret ? "ok" : "ko") + '">' + (p.pret ? "PRÊT" : "INCOMPLET") + "</span></header>" +
