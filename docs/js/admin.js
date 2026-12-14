@@ -44,15 +44,26 @@
   }
   function heure(t) { return t ? new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"; }
   function duree(ms) {
-    var s = Math.round(ms / 1000), m = Math.floor(s / 60);
+    var s = Math.round(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60), j = Math.floor(h / 24);
+    if (j > 0) return j + " j " + (h % 24) + " h";
+    if (h > 0) return h + " h " + (m % 60) + " min";
     return m > 0 ? m + " min " + (s % 60) + " s" : s + " s";
+  }
+  // Heure seule si c'est aujourd'hui, sinon jour/mois + heure (chasse sur plusieurs jours)
+  function quand(t, now) {
+    if (!t) return "—";
+    var d = new Date(t), n = new Date(now || Date.now());
+    var h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    if (d.toDateString() === n.toDateString()) return h;
+    return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + h;
   }
   function ilYa(t, now) {
     if (!t) return "aucune activité";
     var d = Math.max(0, now - t);
     if (d < 60000) return "il y a " + Math.round(d / 1000) + " s";
     if (d < 3600000) return "il y a " + Math.round(d / 60000) + " min";
-    return "il y a " + Math.floor(d / 3600000) + " h " + Math.round((d % 3600000) / 60000) + " min";
+    if (d < 86400000) return "il y a " + Math.floor(d / 3600000) + " h " + Math.round((d % 3600000) / 60000) + " min";
+    return "il y a " + Math.floor(d / 86400000) + " j " + Math.floor((d % 86400000) / 3600000) + " h";
   }
 
   function marquerSale(v) {
@@ -128,7 +139,7 @@
         var segs = "";
         for (var k = 0; k < p.total; k++) segs += '<span class="piece' + (k < p.resolues ? " faite" : k === p.resolues && !p.termine ? " courante" : "") + '"></span>';
         var lignes = p.historique.slice().reverse().map(function (e) {
-          return '<li class="' + esc(e.k) + '"><time>' + heure(e.t) + "</time><span>" + esc(e.txt) + (e.d ? " (en " + duree(e.d) + ")" : "") + "</span></li>";
+          return '<li class="' + esc(e.k) + '"><time>' + quand(e.t, now) + "</time><span>" + esc(e.txt) + (e.d ? " (en " + duree(e.d) + ")" : "") + "</span></li>";
         }).join("");
         var attente = p.blocage.phase === "attente" && !p.termine;
         h += '<section class="fiche" data-id="' + esc(p.id) + '"><header><h3>' + esc(p.nom) + " · dossier " + esc(p.dossier) + "</h3>" +
@@ -137,7 +148,7 @@
           '<div class="pieces" aria-hidden="true">' + segs + "</div>" +
           '<p class="stats">' + p.resolues + " énigme" + (p.resolues > 1 ? "s" : "") + " résolue" + (p.resolues > 1 ? "s" : "") + " sur " + p.total +
           " · " + p.erreurs + " erreur" + (p.erreurs > 1 ? "s" : "") + " de saisie · " + p.indicesUtilises + " indice" + (p.indicesUtilises > 1 ? "s" : "") + " demandé" + (p.indicesUtilises > 1 ? "s" : "") + "</p>" +
-          '<p class="stats">' + (p.t0 ? "Ouvert à " + heure(p.t0) + " · dernière activité " + ilYa(p.derniere, now) : "Pas encore ouvert par l'enfant") + "</p>" +
+          '<p class="stats">' + (p.t0 ? "Ouvert " + (quand(p.t0, now).length > 8 ? "le " : "à ") + quand(p.t0, now) + " · dernière activité " + ilYa(p.derniere, now) : "Pas encore ouvert par l'enfant") + "</p>" +
           '<div class="actions">' +
           '<button type="button" data-act="reculer">← Étape précédente</button>' +
           '<button type="button" data-act="avancer">Étape suivante →</button>' +
