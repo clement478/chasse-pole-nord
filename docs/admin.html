@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Administration · Bureau des cadeaux</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1f362d">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+  <div class="page large">
+    <header class="barre-admin">
+      <div><p class="entete-l1">PÔLE NORD · BUREAU DES CADEAUX</p><h1>Administration</h1></div>
+      <button type="button" class="lien-retour" id="deconnexion" hidden>Se déconnecter</button>
+    </header>
+
+    <section id="connexion" class="panneau">
+      <h2>Accès réservé</h2>
+      <form id="form-connexion" autocomplete="off">
+        <div class="champ"><label for="mdp">Mot de passe organisateur</label>
+          <input id="mdp" type="password" autocomplete="current-password" style="text-transform:none;letter-spacing:0;font-family:inherit"></div>
+        <p class="erreur-formulaire" id="err-connexion" hidden></p>
+        <button type="submit" class="btn-principal btn-large">Se connecter</button>
+      </form>
+    </section>
+
+    <div id="appli" hidden>
+      <nav class="onglets" id="onglets" role="tablist">
+        <button type="button" data-onglet="suivi" class="actif">Suivi</button>
+        <button type="button" data-onglet="parcours">Parcours</button>
+        <button type="button" data-onglet="textes">Textes</button>
+        <button type="button" data-onglet="cartes">Cartes QR</button>
+        <button type="button" data-onglet="outils">Outils</button>
+      </nav>
+      <main id="contenu"></main>
+      <div class="barre-enregistrer" id="barre-enregistrer" hidden>
+        <span id="msg-enregistrer">Modifications non enregistrées</span>
+        <button type="button" class="btn-principal" id="btn-enregistrer">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+  <script src="js/config.js"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

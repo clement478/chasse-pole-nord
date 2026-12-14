@@ -1,0 +1,67 @@
+.page.large { max-width: 62rem; }
+.barre-admin { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin: .4rem 0 1.2rem; padding: 1.3rem 1.5rem; color: var(--ivoire); background: var(--vert); border-radius: 24px; }
+.barre-admin .entete-l1 { margin: 0 0 .3rem; }
+.barre-admin h1 { margin: 0; font-size: 1.8rem; line-height: 1.1; }
+.barre-admin .lien-retour { color: #d9cfa8; }
+.panneau, .bloc { margin: 0 0 1.2rem; padding: 1.4rem 1.5rem; background: var(--carte); border: 1px solid #e4e0d3; border-radius: 20px; }
+.panneau h2, .bloc h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+.bloc h3 { margin: 1.4rem 0 .6rem; font-size: .8rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gris); }
+.onglets { display: flex; gap: .4rem; overflow-x: auto; margin: 0 0 1.2rem; padding-bottom: .2rem; }
+.onglets button { flex: none; min-height: 2.8rem; padding: .4rem 1.1rem; font-size: .95rem; font-weight: 600; color: var(--gris); background: transparent; border: 1.5px solid transparent; border-radius: 99px; cursor: pointer; }
+.onglets button.actif { color: var(--vert); background: #fff; border-color: var(--ligne); }
+.champ-a { display: block; margin: 0 0 1rem; }
+.champ-a > span { display: block; margin-bottom: .3rem; font-size: .88rem; font-weight: 600; }
+.champ-a small { display: block; margin-top: .25rem; font-size: .8rem; color: var(--gris); font-weight: 400; }
+.champ-a input, .champ-a textarea, .champ-a select { width: 100%; padding: .65rem .85rem; font-size: .98rem; line-height: 1.45; background: #fff; border: 1.5px solid #cfc9b7; border-radius: 12px; }
+.champ-a textarea { min-height: 5rem; resize: vertical; }
+.champ-a input:focus, .champ-a textarea:focus, .champ-a select:focus { outline: none; border-color: var(--vert); box-shadow: 0 0 0 3px rgba(63,115,87,.2); }
+.grille2 { display: grid; gap: 0 1rem; grid-template-columns: 1fr; }
+@media (min-width: 40rem) { .grille2 { grid-template-columns: 1fr 1fr; } }
+details.enigme { margin: 0 0 .7rem; background: #fff; border: 1.5px solid var(--ligne); border-radius: 16px; }
+details.enigme > summary { padding: .95rem 1.1rem; font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: .8rem; align-items: center; }
+details.enigme > summary::-webkit-details-marker { display: none; }
+details.enigme > summary small { font-weight: 400; color: var(--gris); font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.enigme[open] > summary { border-bottom: 1px solid var(--ligne); }
+details.enigme .interieur { padding: 1.1rem 1.1rem .3rem; }
+.sous-onglets { display: flex; gap: .5rem; margin: 0 0 1rem; }
+.sous-onglets button { min-height: 2.6rem; padding: .3rem 1.1rem; font-weight: 600; color: var(--vert); background: #fff; border: 1.5px solid var(--ligne); border-radius: 12px; cursor: pointer; }
+.sous-onglets button.actif { color: #fff; background: var(--vert); border-color: var(--vert); }
+.badge { display: inline-block; padding: .2rem .7rem; font-size: .75rem; font-weight: 700; letter-spacing: .06em; border-radius: 99px; }
+.badge.ok { color: #1d5a3a; background: #dcebdf; }
+.badge.ko { color: #7a5a12; background: #f3e6bd; }
+.fiche { margin: 0 0 1rem; padding: 1.3rem 1.4rem; background: var(--carte); border: 1px solid #e4e0d3; border-radius: 20px; }
+.fiche header { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .9rem; }
+.bloc .fiche h3 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--encre); }
+.fiche .stats { margin: .5rem 0 0; font-size: .95rem; color: var(--gris); }
+.fiche .gros-etat { margin: .2rem 0 .8rem; font-size: 1.15rem; font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 0; }
+.actions button, .btn-petit { min-height: 2.7rem; padding: .35rem .95rem; font-size: .9rem; font-weight: 600; color: var(--vert); background: #fff; border: 1.5px solid var(--ligne); border-radius: 12px; cursor: pointer; }
+.actions button.danger, .btn-petit.danger { color: var(--rouge); border-color: #dbb2af; }
+.actions button[disabled] { opacity: .45; cursor: default; }
+.histo { margin: .9rem 0 0; font-size: .9rem; }
+.histo summary { cursor: pointer; font-weight: 600; color: var(--gris); }
+.histo ul { margin: .6rem 0 0; padding: 0; list-style: none; max-height: 18rem; overflow-y: auto; }
+.histo li { display: grid; grid-template-columns: 4.6rem 1fr; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid #eee9db; }
+.histo li time { font-family: var(--mono); font-size: .82rem; color: var(--gris); }
+.histo li.erreur span { color: var(--rouge); }
+.histo li.indice span { color: var(--brun); }
+.histo li.valide span { color: #1d5a3a; font-weight: 600; }
+.rapport-box { margin: 0 0 1rem; padding: 1rem 1.2rem; font-size: .92rem; line-height: 1.55; border-radius: 14px; }
+.rapport-box.ok { background: #e4f0e7; color: #1d4a32; }
+.rapport-box.ko { background: #f8ecea; color: #6b1d19; }
+.rapport-box.warn { background: #f7efd5; color: #5e470b; }
+.rapport-box ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.barre-enregistrer { position: sticky; bottom: .8rem; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding: .8rem 1rem .8rem 1.3rem; color: #fff; background: var(--vert); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.barre-enregistrer .btn-principal { min-height: 2.8rem; color: var(--vert); background: var(--ivoire); }
+.cartes { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.carte-imprimee { padding: 1.4rem; text-align: center; background: #fff; border: 2px solid var(--vert); border-radius: 18px; break-inside: avoid; }
+.carte-imprimee .petit-titre { margin: 0 0 .6rem; font-size: .72rem; font-weight: 700; letter-spacing: .14em; color: var(--vert); }
+.carte-imprimee .qr svg { width: 100%; max-width: 12rem; height: auto; }
+.carte-imprimee .num { margin: .7rem 0 0; font-size: 1.5rem; font-weight: 700; letter-spacing: .08em; color: var(--encre); }
+.carte-imprimee .nom { margin: .2rem 0 0; font-size: .85rem; color: var(--gris); }
+@media print {
+  body.admin { background: #fff; }
+  .barre-admin, .onglets, .barre-enregistrer, .no-print { display: none !important; }
+  .page.large { max-width: none; padding: 0; }
+  .bloc { border: 0; padding: 0; }
+}
