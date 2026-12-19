@@ -20,7 +20,7 @@ Chasse au trésor de Noël sous forme de portail administratif fictif, à ouvrir
 ## Architecture
 
 ```
-Téléphone de l'enfant                    GitHub Pages                 Serveur (Cloudflare Worker + KV)
+Téléphone de l'enfant                    GitHub Pages                 Serveur (Cloudflare Worker + base D1)
 ────────────────────                    ────────────                 ────────────────────────────────
 ouvre le QR code  ───────────────────▶  index.html, css, js          (aucun contact)
 saisit son n° de dossier ───────────────────────────────────────────▶ identifie le parcours
@@ -30,7 +30,7 @@ Page admin (organisateur) ─▶ admin.html ────────── mot d
 ```
 
 - **GitHub Pages** n'héberge que des fichiers statiques : tout ce qu'ils contiennent est lisible par n'importe qui. C'est pourquoi il n'y a ici ni code, ni énigme, ni cachette.
-- **Le serveur** est un « Worker » Cloudflare gratuit avec un stockage KV. Il est décrit dans le guide organisateur (`ORGANISATEUR.md`, **non publié**). Le mot de passe de l'administration y est défini comme secret : il n'apparaît jamais dans le site.
+- **Le serveur** est un « Worker » Cloudflare gratuit avec une base de données D1. Il est décrit dans le guide organisateur (`ORGANISATEUR.md`, **non publié**). Le mot de passe de l'administration y est défini comme secret : il n'apparaît jamais dans le site.
 - La progression est enregistrée **côté serveur** : un participant peut fermer son navigateur ou changer de téléphone sans rien perdre, et le chronomètre de 15 minutes ne repart pas de zéro.
 
 ## Contenu du dépôt
@@ -115,7 +115,7 @@ Tant que le site n'est pas relié au serveur, les participants voient « Connexi
 Un serveur de test reproduit le site et le serveur sur l'ordinateur, sans compte ni mise en ligne. Il se trouve dans l'archive du projet (dossier `local/`, non publié) :
 
 ```
-node local/serveur-local.mjs
+node local/serveur-local.mjs   # Node.js 22 ou plus récent
 ```
 
 Puis `http://localhost:8787/` (participants) et `http://localhost:8787/admin.html` (administration, mot de passe `test`). Voir le guide organisateur pour le détail.
@@ -126,7 +126,7 @@ Puis `http://localhost:8787/` (participants) et `http://localhost:8787/admin.htm
 |---|---|---|
 | Pages, styles, scripts du site | `docs/` | Oui, c'est voulu |
 | Adresse du serveur | `docs/js/config.js` | Oui (sans danger : le serveur filtre tout) |
-| Énigmes, codes, indices, cachettes | Serveur (KV) | **Non** |
+| Énigmes, codes, indices, cachettes | Serveur (D1) | **Non** |
 | Mot de passe d'administration | Secret du serveur | **Non** |
 | Guide organisateur (codes d'origine) | Hors dépôt | **Non**, ne jamais l'ajouter |
 
