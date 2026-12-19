@@ -11,7 +11,7 @@
   var mdp = null;
   try { mdp = window.sessionStorage.getItem(CLE); } catch (e) { /* rien */ }
 
-  var CFG = null, RAPPORT = null, PERSO = false;
+  var CFG = null, RAPPORT = null, PERSO = false, VERSION = 0;
   var sale = false;
   var onglet = "suivi";
   var parcoursActif = "etoile";
@@ -110,7 +110,7 @@
   function chargerConfig() {
     return appel("/api/admin/config").then(function (r) {
       if (!r.j.ok) throw new Error("config");
-      CFG = r.j.config; RAPPORT = r.j.rapport; PERSO = r.j.personnalisee;
+      CFG = r.j.config; RAPPORT = r.j.rapport; PERSO = r.j.personnalisee; VERSION = r.j.version;
     });
   }
 
@@ -131,6 +131,7 @@
     else if (nom === "parcours") vueParcours();
     else if (nom === "textes") vueTextes();
     else if (nom === "cartes") vueCartes();
+    else if (nom === "secours") vueSecours();
     else vueOutils();
   }
 
@@ -138,13 +139,16 @@
      Suivi en direct
      --------------------------------------------------------------- */
   function vueSuivi() {
-    contenu.innerHTML = '<div class="bloc"><h2>Suivi en direct</h2><p class="petit" id="maj-suivi">Chargement…</p><div id="fiches"></div></div>';
+    contenu.innerHTML = '<div class="bloc"><h2>Suivi en direct</h2><div id="alertes"></div><p class="petit" id="maj-suivi">Chargement…</p>' +
+      '<p class="no-print" id="zone-notif"></p><div id="fiches"></div></div>';
+    majBoutonNotif();
     rafraichirSuivi();
   }
   function rafraichirSuivi() {
     appel("/api/admin/suivi").then(function (r) {
       if (!r.j.ok || onglet !== "suivi") return;
       var now = r.j.now, h = "";
+      traiterAlertes(r.j);
       r.j.parcours.forEach(function (p) {
         var segs = "";
         for (var k = 0; k < p.total; k++) segs += '<span class="piece' + (k < p.resolues ? " faite" : k === p.resolues && !p.termine ? " courante" : "") + '"></span>';
@@ -161,11 +165,14 @@
           '<div class="pieces" aria-hidden="true">' + segs + "</div>" +
           '<p class="stats">' + p.resolues + " énigme" + (p.resolues > 1 ? "s" : "") + " résolue" + (p.resolues > 1 ? "s" : "") + " sur " + p.total +
           " · " + p.erreurs + " erreur" + (p.erreurs > 1 ? "s" : "") + " de saisie · " + p.indicesUtilises + " indice" + (p.indicesUtilises > 1 ? "s" : "") + " demandé" + (p.indicesUtilises > 1 ? "s" : "") + "</p>" +
+          (p.pauseMs > 0 ? '<p class="stats" style="color:#8a6a12"><b>Pause d\'essais en cours</b> (' + Math.ceil(p.pauseMs / 1000) + " s restantes)</p>" : "") +
+          (p.enigmeEnCours ? '<p class="stats">Sur l\'énigme ' + p.enigmeEnCours + " depuis " + duree(p.bloqueMs) + "</p>" : "") +
           '<p class="stats">' + (p.t0 ? "Ouvert " + (quand(p.t0, now).length > 8 ? "le " : "à ") + quand(p.t0, now) + " · dernière activité " + ilYa(p.derniere, now) : "Pas encore ouvert par l'enfant") + "</p>" +
           '<div class="actions">' +
           '<button type="button" data-act="reculer">← Étape précédente</button>' +
           '<button type="button" data-act="avancer">Étape suivante →</button>' +
           '<button type="button" data-act="finir-blocage"' + (attente ? "" : " disabled") + ">Terminer le contrôle technique</button>" +
+          '<button type="button" data-act="debloquer"' + (p.pauseMs > 0 ? "" : " disabled") + ">Lever la pause d'essais</button>" +
           '<button type="button" class="danger" data-act="reset">Réinitialiser ce parcours</button></div>' +
           '<details class="histo" data-histo="' + esc(p.id) + '"' + (ouverts["histo-" + p.id] ? " open" : "") + "><summary>Historique détaillé (" + p.historique.length + ")</summary><ul>" + (lignes || "<li><span>Rien pour l'instant.</span></li>") + "</ul></details></section>";
       });
@@ -187,6 +194,46 @@
     if (d.matches && d.matches("details.histo")) ouverts["histo-" + d.getAttribute("data-histo")] = d.open;
     if (d.matches && d.matches("details.enigme")) ouverts[d.getAttribute("data-cle")] = d.open;
   }, true);
+
+  /* ---------------------------------------------------------------
+     Alertes de blocage et notifications
+     --------------------------------------------------------------- */
+  var dejaNotifie = {};      // une notification par parcours, énigme et palier de seuil
+  var etatPrecedent = {};    // pour détecter la fin d'un parcours
+  var titreInitial = document.title;
+  function notifier(titre, corps) {
+    try { if ("Notification" in window && Notification.permission === "granted") new Notification(titre, { body: corps }); } catch (e) { /* rien */ }
+  }
+  function majBoutonNotif() {
+    var z = $("zone-notif");
+    if (!z) return;
+    if (!("Notification" in window)) { z.innerHTML = '<span class="petit">Les notifications ne sont pas disponibles sur ce navigateur : l\'alerte reste affichée en haut de cette page.</span>'; return; }
+    if (Notification.permission === "granted") { z.innerHTML = '<span class="petit">🔔 Notifications activées tant que cette page reste ouverte.</span>'; return; }
+    if (Notification.permission === "denied") { z.innerHTML = '<span class="petit">Notifications bloquées dans le navigateur : l\'alerte reste affichée en haut de cette page.</span>'; return; }
+    z.innerHTML = '<button type="button" class="btn-petit" id="activer-notif">Activer les notifications</button> <span class="petit">Pour être prévenu d\'un blocage ou d\'une fin de parcours, laissez cette page ouverte.</span>';
+    $("activer-notif").addEventListener("click", function () { Notification.requestPermission().then(majBoutonNotif); });
+  }
+  function traiterAlertes(data) {
+    var seuil = (data.seuilAlerteMin || 0) * 60000, html = "", nb = 0;
+    data.parcours.forEach(function (p) {
+      if (seuil > 0 && p.enigmeEnCours && p.bloqueMs >= seuil) {
+        nb++;
+        html += '<div class="rapport-box warn"><b>⚠ ' + esc(p.nom) + " bloqué" + "</b> sur l'énigme " + p.enigmeEnCours + " depuis " + duree(p.bloqueMs) + ".</div>";
+        var palier = p.id + ":" + p.enigmeEnCours + ":" + Math.floor(p.bloqueMs / seuil);
+        if (!dejaNotifie[palier]) { dejaNotifie[palier] = true; notifier(p.nom + " semble bloqué", "Énigme " + p.enigmeEnCours + " depuis " + duree(p.bloqueMs)); }
+      }
+      if (p.termine && etatPrecedent[p.id] === false) {
+        html += '<div class="rapport-box ok"><b>✔ ' + esc(p.nom) + "</b> a terminé son parcours.</div>";
+        notifier(p.nom + " a terminé", "Le parcours est terminé.");
+      } else if (p.termine) {
+        html += '<div class="rapport-box ok"><b>✔ ' + esc(p.nom) + "</b> a terminé son parcours.</div>";
+      }
+      etatPrecedent[p.id] = !!p.termine;
+    });
+    var zone = $("alertes");
+    if (zone) zone.innerHTML = html;
+    document.title = (nb ? "⚠ (" + nb + ") " : "") + titreInitial;
+  }
 
   /* ---------------------------------------------------------------
      Champs de formulaire génériques (liés à un chemin dans CFG)
@@ -217,6 +264,7 @@
   function lireChamp(el) {
     var type = el.getAttribute("data-type"), v = el.value;
     if (type === "nombre") return v === "" ? "" : Number(v);
+    if (type === "choix" && (v === "true" || v === "false")) return v === "true";
     if (type === "lignes") return v.split("\n").map(function (l) { return l.replace(/\s+$/, ""); });
     if (type === "speciales") {
       return v.split("\n").map(function (l) {
@@ -253,6 +301,11 @@
     }).join("") + "</div>" + rapportParcoursHtml(parcoursActif) +
       '<div class="grille2">' + champ(base + ".nom", "Nom du parcours") +
       champ(base + ".dossier", "Numéro de dossier", { aide: "À imprimer sous le QR code. L'enfant le saisit après l'écran d'accueil : c'est ce qui l'enferme dans son parcours." }) + "</div>" +
+      "<h3>Écran de bienvenue (après la saisie du numéro de dossier)</h3>" +
+      '<p class="petit">Laissez le titre et le texte vides pour supprimer cet écran.</p>' +
+      champ(base + ".bienvenue.titre", "Titre") +
+      champ(base + ".bienvenue.texte", "Texte", { type: "texte", rows: 4 }) +
+      champ(base + ".bienvenue.bouton", "Bouton") +
       "<h3>Énigmes (" + p.enigmes.length + ")</h3>";
     p.enigmes.forEach(function (e, i) {
       var b = base + ".enigmes." + i, cle = "enigme-" + parcoursActif + "-" + i, finale = i === p.enigmes.length - 1;
@@ -296,6 +349,16 @@
       champ(B + "etape3.messages", "Messages (un par ligne)", { type: "lignes", rows: 12, aide: "Ils s'affichent l'un après l'autre sous le compte à rebours, en boucle." }),
       champ(B + "etape3.messageToutesLesSecondes", "Changer de message toutes les … secondes", { type: "nombre" })
     ]);
+    h += bloc("Réglages du jeu", [
+      '<div class="grille2">' +
+      champ("reglages.delaiPremierIndiceSecondes", "Délai avant le premier indice (secondes)", { type: "nombre", aide: "Temps écoulé depuis le début de l'énigme. 0 = disponible tout de suite." }) +
+      champ("reglages.delaiIndiceSecondes", "Délai entre deux indices (secondes)", { type: "nombre", aide: "Le bouton affiche un compte à rebours entre deux indices. 0 = aucun délai." }) +
+      champ("reglages.essaisAvantPause", "Erreurs de code avant une pause", { type: "nombre", aide: "Erreurs consécutives sur une énigme. 0 = pas de limite." }) +
+      champ("reglages.pauseSecondes", "Durée de la pause (secondes)", { type: "nombre" }) +
+      champ("reglages.essaisNumero", "Numéros de dossier erronés avant blocage", { type: "nombre", aide: "Par adresse réseau (le Wi-Fi de la maison compte pour une seule). 0 = pas de limite." }) +
+      champ("reglages.pauseNumeroSecondes", "Durée du blocage des numéros (secondes)", { type: "nombre" }) +
+      champ("reglages.alerteBlocageMinutes", "Alerte si un enfant reste sur une énigme plus de … minutes", { type: "nombre", aide: "Affichée dans l'onglet Suivi, avec notification si vous l'avez activée. 0 = pas d'alerte." }) + "</div>"
+    ], "Ces réglages s'appliquent immédiatement après l'enregistrement.");
     h += bloc("Procédure de validation (blocage)", [
       '<div class="grille2">' +
       champ(B + "apres", "Placée après l'énigme n° (1 à 5)", { type: "nombre", aide: "Évitez de la mettre juste avant l'énigme farceuse." }) +
@@ -316,6 +379,19 @@
         champ(B + "questions." + i + ".libelle", "Libellé court (récapitulatif de l'étape 2)") +
         champ(B + "questions." + i + ".reponses", "Réponses proposées (une par ligne)", { type: "lignes", rows: 4 });
     }), "Le formulaire n'a aucune influence sur la suite : seules les réponses sont reprises dans le récapitulatif.");
+    h += bloc("Certificat de fin", [
+      champ("textes.certificat.actif", "Afficher le bouton « certificat » à la fin du parcours", { type: "choix", options: [["true", "Oui"], ["false", "Non"]] }),
+      champ("textes.certificat.bouton", "Texte du bouton"),
+      champ("textes.certificat.sousTitre", "Sous-titre"),
+      champ("textes.certificat.titre", "Titre"),
+      champ("textes.certificat.texte", "Texte du certificat", { type: "texte", rows: 5, aide: "Variables : {dossier} {parcours} {duree} {erreurs} {indices}" }),
+      champ("textes.certificat.pied", "Pied (suivi de la date)"),
+      champ("textes.certificat.signature", "Signature"),
+      champ("textes.certificat.libelleNom", "Libellé du champ nom"),
+      champ("textes.certificat.placeholderNom", "Exemple du champ nom"),
+      champ("textes.certificat.imprimer", "Bouton d'impression"),
+      champ("textes.certificat.retour", "Lien de retour")
+    ], "Le nom saisi par l'enfant n'est ni enregistré ni envoyé : il n'apparaît que sur son écran.");
     h += bloc("Écran d'accueil", [
       champ(T + "accueil.pastille", "Étiquette"),
       champ(T + "accueil.introduction", "Texte du Père Noël", { type: "texte", rows: 10 }),
@@ -326,14 +402,16 @@
       champ(T + "accueil.placeholderDossier", "Texte d'exemple du champ"),
       champ(T + "accueil.bouton", "Bouton"),
       champ(T + "accueil.dossierInconnu", "Message : numéro inconnu", { type: "texte", rows: 2 }),
-      champ(T + "accueil.dossierFerme", "Message : parcours pas encore ouvert", { type: "texte", rows: 2 })
+      champ(T + "accueil.dossierFerme", "Message : parcours pas encore ouvert", { type: "texte", rows: 2 }),
+      champ(T + "accueil.tropDessais", "Message : trop de numéros erronés", { type: "texte", rows: 2, aide: "Variable : {secondes}" })
     ]);
-    h += bloc("Énigmes : libellés", ["libelleCode", "placeholderCode", "libelleReponse", "placeholderReponse", "boutonValider", "boutonIndice", "titreIndices", "plusDindice", "titreFin", "retour"].map(function (k) {
-      var noms = { libelleCode: "Libellé du champ code", placeholderCode: "Exemple du champ code", libelleReponse: "Libellé du champ de la dernière énigme", placeholderReponse: "Exemple du champ de la dernière énigme", boutonValider: "Bouton de validation", boutonIndice: "Bouton indice", titreIndices: "Titre de la zone des indices", plusDindice: "Message : plus d'indice", titreFin: "Étiquette de fin de parcours", retour: "Lien de retour à l'accueil" };
+    h += bloc("Énigmes : libellés", ["libelleCode", "placeholderCode", "libelleReponse", "placeholderReponse", "boutonValider", "boutonIndice", "attenteIndice", "indiceTropTot", "titreIndices", "plusDindice", "titreFin", "retour"].map(function (k) {
+      var noms = { libelleCode: "Libellé du champ code", placeholderCode: "Exemple du champ code", libelleReponse: "Libellé du champ de la dernière énigme", placeholderReponse: "Exemple du champ de la dernière énigme", boutonValider: "Bouton de validation", boutonIndice: "Bouton indice", attenteIndice: "Bouton indice pendant le délai ({temps})", indiceTropTot: "Message si l'indice est demandé trop tôt ({temps})", titreIndices: "Titre de la zone des indices", plusDindice: "Message : plus d'indice", titreFin: "Étiquette de fin de parcours", retour: "Lien de retour à l'accueil" };
       return champ(T + "enigme." + k, noms[k]);
     }));
     h += bloc("Messages de validation", [
       champ(T + "validation.erreurs", "Messages d'erreur (un par ligne, utilisés à tour de rôle)", { type: "lignes", rows: 4 }),
+      champ(T + "validation.pause", "Message de pause après trop d'erreurs", { type: "texte", rows: 2, aide: "Variable : {secondes}" }),
       champ(T + "validation.succes", "Messages de réussite (deux lignes)", { type: "lignes", rows: 3 }),
       champ(T + "validation.boutonSuite", "Bouton après une réussite")
     ]);
@@ -367,6 +445,35 @@
     $("url-site").addEventListener("input", dessiner);
     $("imprimer").addEventListener("click", function () { window.print(); });
     dessiner();
+  }
+
+  /* ---------------------------------------------------------------
+     Onglet Secours : fiche imprimable (codes, cachettes, indices)
+     --------------------------------------------------------------- */
+  function vueSecours() {
+    var h = '<div class="bloc secours"><h2 class="no-print">Fiche de secours</h2>' +
+      '<p class="petit no-print"><b>Contient tous les codes en clair.</b> À imprimer et à garder sur vous en cas de panne du serveur ou du réseau, puis à détruire après la chasse.</p>' +
+      '<p class="actions no-print"><button type="button" id="imprimer-secours">Imprimer la fiche</button></p>' +
+      '<div class="fiche-secours"><h1>Fiche de secours · Bureau des cadeaux</h1>' +
+      '<p class="petit">Site : ' + esc(window.location.href.replace(/admin\.html.*$/, "")) + " · Administration : …/admin.html · Blocage de " + Math.round(Number(CFG.blocage.dureeSecondes) / 60 * 10) / 10 + " min placé après l'énigme " + CFG.blocage.apres + "</p>";
+    Object.keys(CFG.parcours).forEach(function (id, k) {
+      var p = CFG.parcours[id];
+      h += '<section class="secours-parcours"' + (k > 0 ? ' style="break-before:page"' : "") + "><h2>" + esc(p.nom) + " · dossier n° " + esc(p.dossier) + "</h2>" +
+        "<table><thead><tr><th>N°</th><th>Énigme</th><th>Cachette</th><th>Code / réponse</th></tr></thead><tbody>";
+      p.enigmes.forEach(function (e, i) {
+        var codes = (e.codes || []).filter(Boolean).join(" ou ");
+        var texte = String(e.texte || "").replace(/\s+/g, " ");
+        if (texte.length > 150) texte = texte.slice(0, 147) + "…";
+        h += "<tr><td>" + (i + 1) + "</td><td>" + esc(texte || "—") + "</td><td>" + esc(e.cachette || "—") + "</td><td><b>" + esc(codes || "—") + "</b>" +
+          (i === p.enigmes.length - 1 && e.messageSucces ? "<br><small>→ " + esc(e.messageSucces) + "</small>" : "") + "</td></tr>";
+        var ind = (e.indices || []).filter(Boolean);
+        if (ind.length) h += '<tr class="indices"><td></td><td colspan="3"><small>Indices : ' + ind.map(function (t, n) { return (n + 1) + ") " + esc(t); }).join(" · ") + "</small></td></tr>";
+      });
+      h += "</tbody></table></section>";
+    });
+    h += "</div></div>";
+    contenu.innerHTML = h;
+    $("imprimer-secours").addEventListener("click", function () { window.print(); });
   }
 
   /* ---------------------------------------------------------------
@@ -419,13 +526,18 @@
   }
   $("btn-enregistrer").addEventListener("click", function () {
     var btn = $("btn-enregistrer"); btn.disabled = true;
-    appel("/api/admin/config", "PUT", { config: CFG }).then(function (r) {
+    appel("/api/admin/config", "PUT", { config: CFG, version: VERSION }).then(function (r) {
       btn.disabled = false;
       var zone = document.getElementById("zone-rapport");
       if (!zone) { zone = document.createElement("div"); zone.id = "zone-rapport"; contenu.insertBefore(zone, contenu.firstChild); }
       if (r.j.ok) {
-        RAPPORT = r.j.rapport; PERSO = true; marquerSale(false);
+        RAPPORT = r.j.rapport; PERSO = true; VERSION = r.j.version; marquerSale(false);
         zone.innerHTML = '<div class="rapport-box ok">✔ Configuration enregistrée à ' + heure(Date.now()) + ".</div>" + rapportHtml(r.j.rapport);
+      } else if (r.j.conflit) {
+        zone.innerHTML = '<div class="rapport-box ko"><b>Enregistrement refusé :</b> ' + esc(r.j.message) + '<p><button type="button" class="btn-petit" id="recharger-config">Recharger la version du serveur</button></p></div>';
+        $("msg-enregistrer").textContent = "Conflit de version : rechargez";
+        var bt = document.getElementById("recharger-config");
+        if (bt) bt.addEventListener("click", function () { window.location.reload(); });
       } else {
         zone.innerHTML = rapportHtml(r.j.rapport || { erreurs: [r.j.message || "Échec de l'enregistrement."] });
         $("msg-enregistrer").textContent = "Enregistrement refusé : voir le détail en haut de page";

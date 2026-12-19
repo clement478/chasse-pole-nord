@@ -172,3 +172,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ===== Certificat de fin ===== */
+.certificat { margin: 0 0 1.4rem; padding: 2.2rem 1.4rem 1.8rem; text-align: center; background: #fffdf8; border: 2px solid var(--vert); border-radius: 16px; outline: 1px solid #b3913f; outline-offset: -9px; }
+.certificat .cert-sous { margin: 0 0 1rem; font-size: .72rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--brun); }
+.certificat h1 { margin: 0 0 1.2rem; font-size: clamp(1.5rem, 7vw, 2.1rem); line-height: 1.15; color: var(--vert); }
+.certificat .cert-nom { min-height: 2.2rem; margin: 0 0 1rem; font-size: 1.6rem; font-weight: 700; color: var(--encre); }
+.certificat .cert-nom:empty::before { content: ""; display: block; width: 60%; margin: 1.6rem auto 0; border-bottom: 1.5px solid var(--ligne); }
+.certificat .cert-texte { margin: 0 0 1.4rem; font-size: 1.02rem; line-height: 1.65; }
+.certificat .cert-pied { margin: 0 0 1.2rem; font-size: .88rem; color: var(--gris); }
+.certificat .cert-signature { margin: 0; font-size: .95rem; font-style: italic; color: var(--vert); }
+@media print {
+  body { background: #fff; }
+  .impr-cert .carte-entete, .impr-cert .pied, .impr-cert .no-print, .impr-cert .suivi { display: none !important; }
+  .impr-cert .carte { border: 0; box-shadow: none; border-radius: 0; }
+  .impr-cert .carte-corps { padding: 0; }
+  .impr-cert .dossier::before { display: none; }
+  .impr-cert .certificat { margin: 2rem auto; max-width: 34rem; padding: 3rem 2rem; }
+}

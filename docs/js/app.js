@@ -26,6 +26,18 @@
     var s = Math.max(0, Math.ceil(ms / 1000));
     return deux(Math.floor(s / 60)) + ":" + deux(s % 60);
   }
+  function gabarit(txt, vars) { return String(txt == null ? "" : txt).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] !== undefined ? vars[k] : m; }); }
+  function tempsCourt(ms) {
+    var t = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(t / 60);
+    return m > 0 ? m + " min " + deux(t % 60) + " s" : t + " s";
+  }
+  function dureeLongue(ms) {
+    if (ms == null) return "un temps indéterminé";
+    var m = Math.round(ms / 60000), h = Math.floor(m / 60), j = Math.floor(h / 24);
+    if (j > 0) return j + (j > 1 ? " jours " : " jour ") + (h % 24) + " h";
+    if (h > 0) return h + " h " + deux(m % 60) + " min";
+    return m < 1 ? "moins d'une minute" : m + " min";
+  }
   function lireNumero() { try { return window.localStorage.getItem(CLE_NUMERO) || ""; } catch (e) { return mem.numero || ""; } }
   function ecrireNumero(v) { try { if (v) window.localStorage.setItem(CLE_NUMERO, v); else window.localStorage.removeItem(CLE_NUMERO); } catch (e) { mem.numero = v; } }
   var mem = {};
@@ -140,6 +152,7 @@
     VUE = vue;
     majEntete(vue.parcours.dossier);
     var e = vue.etape;
+    if (e.type === "bienvenue") return vueBienvenue(vue);
     if (e.type === "enigme") return vueEnigme(vue);
     if (e.type === "blocage") return vueBlocage(vue);
     return vueFin(vue);
@@ -181,10 +194,85 @@
       return '<div class="conseil"><b>Courgette</b>' + esc(t) + "</div>";
     }).join("");
     var reste = e.indices.total - e.indices.utilises.length;
+    var attente = e.indices.attenteMs || 0;
+    var etiquette = reste <= 0 ? (ui.plusDindice || "Plus aucun indice disponible.")
+      : attente > 0 ? gabarit(ui.attenteIndice || "Prochain indice dans {temps}", { temps: tempsCourt(attente) })
+      : (ui.boutonIndice || "Demander un indice");
     return '<section class="aide" aria-label="' + esc(ui.titreIndices || "Indices") + '"><h3>' + esc(ui.titreIndices || "Indices") + "</h3>" +
       '<div id="liste-indices">' + liste + "</div>" +
-      '<button type="button" class="btn-indice" id="btn-indice"' + (reste <= 0 ? " disabled" : "") + ">" +
-      esc(reste <= 0 ? ui.plusDindice || "Plus aucun indice disponible." : ui.boutonIndice || "Demander un indice") + "</button></section>";
+      '<button type="button" class="btn-indice" id="btn-indice"' + (reste <= 0 || attente > 0 ? " disabled" : "") + ">" + esc(etiquette) + "</button></section>";
+  }
+
+  var timerIndice = null;
+  function lierIndices(r, vue) {
+    var bi = r.querySelector("#btn-indice");
+    if (timerIndice) { clearInterval(timerIndice); timerIndice = null; }
+    if (!bi) return;
+    var ui = vue.ui || {}, e = vue.etape;
+    var reste = e.indices.total - e.indices.utilises.length;
+    var attente = e.indices.attenteMs || 0;
+    if (reste > 0 && attente > 0) {
+      var fin = Date.now() + attente;
+      timerIndice = setInterval(function () {
+        var ms = fin - Date.now();
+        if (ms <= 0) {
+          clearInterval(timerIndice); timerIndice = null;
+          bi.disabled = false; bi.textContent = ui.boutonIndice || "Demander un indice";
+        } else bi.textContent = gabarit(ui.attenteIndice || "Prochain indice dans {temps}", { temps: tempsCourt(ms) });
+      }, 1000);
+      timers.push(timerIndice);
+    }
+    bi.addEventListener("click", function () {
+      bi.disabled = true;
+      appel("/api/indice", { numero: lireNumero() }).then(function (res) {
+        if (res.j && res.j.vue) { VUE = res.j.vue; rafraichirIndices(r, res.j.vue); }
+        else bi.disabled = false;
+      }).catch(function () { bi.disabled = false; });
+    });
+  }
+
+  function rafraichirIndices(r, vue) {
+    var zone = r.querySelector(".aide");
+    if (!zone) return;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = htmlIndices(vue);
+    zone.parentNode.replaceChild(tmp.firstChild, zone);
+    lierIndices(r, vue);
+  }
+
+  /* ---------- saisie bloquée pendant une pause (trop d'essais) ---------- */
+  function bloquerSaisie(champ, bouton, retour, ms, message) {
+    champ.disabled = true; bouton.disabled = true;
+    if (message) retour.innerHTML = "<p>" + esc(message) + "</p>";
+    var fin = Date.now() + ms;
+    var t = setInterval(function () {
+      if (Date.now() >= fin) {
+        clearInterval(t);
+        champ.disabled = false; bouton.disabled = false; retour.innerHTML = ""; champ.value = ""; champ.focus();
+      }
+    }, 400);
+    timers.push(t);
+  }
+
+  /* ---------- écran de bienvenue du dossier ---------- */
+  function vueBienvenue(vue) {
+    var e = vue.etape;
+    monter(
+      '<article class="dossier" data-onglet="DOSSIER ' + esc(vue.parcours.nom) + '">' +
+      "<h1>" + esc(e.titre) + "</h1>" +
+      '<div class="texte-officiel">' + paras(e.texte) + "</div>" +
+      '<button type="button" class="btn-principal btn-large" id="commencer">' + esc(e.bouton) + "</button></article>" + lienRetour(vue),
+      function (r) {
+        lierRetour(r);
+        var b = r.querySelector("#commencer");
+        b.addEventListener("click", function () {
+          b.disabled = true;
+          appel("/api/bienvenue", { numero: lireNumero() }).then(function (res) {
+            if (res.j && res.j.vue) afficher(res.j.vue); else b.disabled = false;
+          }).catch(function () { b.disabled = false; });
+        });
+      }
+    );
   }
 
   function vueEnigme(vue) {
@@ -218,37 +306,18 @@
             if (!j || !j.ok) { retour.innerHTML = "<p>" + esc((j && j.message) || "Réponse inattendue.") + "</p>"; return; }
             if (j.resultat === "valide") return vueValidation(j);
             if (j.resultat === "fin") return afficher(j.vue);
+            if (j.resultat === "pause") { champ.value = ""; return form._pause(j.attenteMs, j.message); }
             retour.innerHTML = "<p>" + esc(j.message) + "</p>";
             retour.classList.remove("change"); void retour.offsetWidth; retour.classList.add("change");
             champ.value = ""; secouer(); champ.focus();
           }).catch(function () { occupe = false; retour.innerHTML = "<p>Connexion au serveur impossible. Réessayez.</p>"; });
         });
-        var bi = r.querySelector("#btn-indice");
-        if (bi) bi.addEventListener("click", function () {
-          bi.disabled = true;
-          appel("/api/indice", { numero: lireNumero() }).then(function (res) {
-            if (res.j && res.j.vue) { VUE = res.j.vue; rafraichirIndices(r, res.j.vue); }
-            else bi.disabled = false;
-          }).catch(function () { bi.disabled = false; });
-        });
+        lierIndices(r, vue);
+        var bouton = form.querySelector('button[type="submit"]');
+        if (e.pauseMs > 0) bloquerSaisie(champ, bouton, retour, e.pauseMs, e.pauseMessage);
+        form._pause = function (ms, msg) { bloquerSaisie(champ, bouton, retour, ms, msg); };
       }
     );
-  }
-
-  function rafraichirIndices(r, vue) {
-    var zone = r.querySelector(".aide");
-    if (!zone) return;
-    var tmp = document.createElement("div");
-    tmp.innerHTML = htmlIndices(vue);
-    var neuf = tmp.firstChild;
-    zone.parentNode.replaceChild(neuf, zone);
-    var bi = neuf.querySelector("#btn-indice");
-    if (bi) bi.addEventListener("click", function () {
-      bi.disabled = true;
-      appel("/api/indice", { numero: lireNumero() }).then(function (res) {
-        if (res.j && res.j.vue) rafraichirIndices(r, res.j.vue); else bi.disabled = false;
-      }).catch(function () { bi.disabled = false; });
-    });
   }
 
   /* ---------- validation d'un code ---------- */
@@ -266,12 +335,48 @@
 
   /* ---------- fin du parcours ---------- */
   function vueFin(vue) {
-    var e = vue.etape;
+    var e = vue.etape, cert = e.certificat;
     monter(
       suivi(vue) +
       '<article class="dossier fin" data-onglet="' + esc((e.titre || "DOSSIER TRANSMIS").toUpperCase()) + '">' +
-      '<p class="gros">' + esc(e.message) + "</p></article>" + lienRetour(vue),
-      lierRetour
+      '<p class="gros">' + esc(e.message) + "</p>" +
+      (cert ? '<button type="button" class="btn-secondaire btn-large" id="voir-cert">' + esc(cert.bouton) + "</button>" : "") +
+      "</article>" + lienRetour(vue),
+      function (r) {
+        lierRetour(r);
+        var b = r.querySelector("#voir-cert");
+        if (b) b.addEventListener("click", function () { vueCertificat(vue); });
+      }
+    );
+  }
+
+  function vueCertificat(vue) {
+    var e = vue.etape, c = e.certificat, b = e.bilan;
+    var date = new Date(b.finLe || Date.now()).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    var texte = gabarit(c.texte, { dossier: b.dossier, parcours: b.parcours, duree: dureeLongue(b.dureeMs), erreurs: b.erreurs, indices: b.indices });
+    monter(
+      '<article class="dossier" data-onglet="CERTIFICAT">' +
+      '<div class="champ no-print"><label for="nom-cert">' + esc(c.libelleNom) + "</label>" +
+      '<input id="nom-cert" type="text" maxlength="40" autocomplete="off" placeholder="' + esc(c.placeholderNom) + '" style="text-transform:none;letter-spacing:0;font-family:inherit"></div>' +
+      '<div class="certificat" id="certificat">' +
+      '<p class="cert-sous">' + esc(c.sousTitre) + "</p>" +
+      "<h1>" + esc(c.titre) + "</h1>" +
+      '<p class="cert-nom" id="cert-nom"></p>' +
+      '<p class="cert-texte">' + esc(texte) + "</p>" +
+      '<p class="cert-pied">' + esc(c.pied) + " · " + esc(date) + "</p>" +
+      '<p class="cert-signature">' + esc(c.signature) + "</p></div>" +
+      '<button type="button" class="btn-principal btn-large no-print" id="imprimer">' + esc(c.imprimer) + "</button>" +
+      '<p class="retour-ligne no-print"><button type="button" class="lien-retour" id="cert-retour">' + esc(c.retour || "Retour") + "</button></p></article>",
+      function (r) {
+        var nom = r.querySelector("#nom-cert"), cible = r.querySelector("#cert-nom");
+        nom.addEventListener("input", function () { cible.textContent = nom.value.trim(); });
+        r.querySelector("#imprimer").addEventListener("click", function () {
+          document.body.classList.add("impr-cert");
+          window.print();
+          setTimeout(function () { document.body.classList.remove("impr-cert"); }, 600);
+        });
+        r.querySelector("#cert-retour").addEventListener("click", function () { vueFin(vue); });
+      }
     );
   }
 
