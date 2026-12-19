@@ -303,8 +303,8 @@
       champ(base + ".dossier", "Numéro de dossier", { aide: "À imprimer sous le QR code. L'enfant le saisit après l'écran d'accueil : c'est ce qui l'enferme dans son parcours." }) + "</div>" +
       "<h3>Écran de bienvenue (après la saisie du numéro de dossier)</h3>" +
       '<p class="petit">Laissez le titre et le texte vides pour supprimer cet écran.</p>' +
-      champ(base + ".bienvenue.titre", "Titre") +
-      champ(base + ".bienvenue.texte", "Texte", { type: "texte", rows: 4 }) +
+      champ(base + ".bienvenue.titre", "Titre", { aide: "Variables : {nom} (nom du parcours) et {dossier} (numéro). Elles suivent automatiquement un changement de nom." }) +
+      champ(base + ".bienvenue.texte", "Texte", { type: "texte", rows: 4, aide: "Variables : {nom} et {dossier}." }) +
       champ(base + ".bienvenue.bouton", "Bouton") +
       "<h3>Énigmes (" + p.enigmes.length + ")</h3>";
     p.enigmes.forEach(function (e, i) {
