@@ -190,3 +190,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .impr-cert .dossier::before { display: none; }
   .impr-cert .certificat { margin: 2rem auto; max-width: 34rem; padding: 3rem 2rem; }
 }
+
+/* ===== Touche de Noël discrète : liseré rayé fin + flocons dans l'en-tête ===== */
+.carte-entete::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-45deg, #b3281f 0 8px, #fffdf8 8px 16px); }
+.carte-entete > :not(.flocons) { position: relative; z-index: 1; }
+.flocons { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; color: var(--ivoire); }
+.flocons .fl { position: absolute; transform: translate(-50%, -50%); }
+.flocons .f1 { left: 90%; top: 14%; width: 28px; height: 28px; opacity: .45; }
+.flocons .f2 { left: 79%; top: 8%;  width: 12px; height: 12px; opacity: .32; }
+.flocons .f3 { left: 96%; top: 32%; width: 14px; height: 14px; opacity: .30; }
+.flocons .f4 { left: 88%; top: 84%; width: 22px; height: 22px; opacity: .32; }
+.flocons .f5 { left: 96%; top: 68%; width: 11px; height: 11px; opacity: .26; }
+@media (max-width: 24rem) { .flocons .f1, .flocons .f4, .flocons .f5 { display: none; } }
+@media print { .carte-entete::after, .flocons { display: none; } }
